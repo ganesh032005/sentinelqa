@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentinelqa"
+version = "1.0.0"
+description = "Self-learning AI platform for intelligent software testing and bug detection"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.29",
+  "python-multipart>=0.0.9",
+  "httpx>=0.27",
+  "pydantic>=2.6",
+  "pytest>=7.4",
+  "coverage>=7.4",
+]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.4", "playwright>=1.44"]
+
+[project.scripts]
+sentinelqa = "sentinelqa.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["sentinelqa*"]
+
+[tool.setuptools.package-data]
+sentinelqa = ["web/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I"]
+ignore = ["B008", "E501", "E741", "B023", "B905"]  # long lines allowed up to formatter; FastAPI Depends() defaults

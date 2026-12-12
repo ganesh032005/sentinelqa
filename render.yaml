@@ -1,0 +1,28 @@
+# Render Blueprint - free web service, native Python runtime (no Docker daemon on free plans).
+services:
+  - type: web
+    name: sentinelqa
+    runtime: python
+    plan: free
+    buildCommand: pip install --upgrade pip && pip install .
+    startCommand: uvicorn sentinelqa.api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: SENTINEL_DATA_DIR
+        value: /tmp/sentinel_data          # free plan has no persistent disk
+      - key: SENTINEL_SANDBOX
+        value: local
+      - key: SENTINEL_ALLOW_LOCAL_SANDBOX
+        value: "true"
+      - key: SENTINEL_SANDBOX_MEMORY_MB
+        value: "384"
+      - key: SENTINEL_MAX_UPLOAD_MB
+        value: "10"
+      - key: SENTINEL_SEED_DEMO
+        value: "true"
+      - key: SENTINEL_LLM_PROVIDER
+        value: auto                        # add ANTHROPIC_API_KEY / OPENAI_API_KEY in the dashboard to enable the LLM
+      - key: SENTINEL_EXEC_TOKEN
+        generateValue: true                # demo mode: only token holders can run tests on the server

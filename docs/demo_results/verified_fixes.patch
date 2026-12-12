@@ -1,0 +1,102 @@
+--- a/shopcart/auth.py
++++ b/shopcart/auth.py
+@@ -1,8 +1,9 @@
+ """Authentication helpers."""
++import ast
+ import hashlib
+ import os
+ import random
+ 
+-ADMIN_PASSWORD = "sup3r-s3cret-2024"
++ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+ 
+ 
+@@ -17,5 +18,5 @@
+ def load_settings(text: str) -> dict:
+     """Parse a settings dict literal such as "{'theme': 'dark'}"."""
+-    return eval(text)
++    return ast.literal_eval(text)
+ 
+ 
+--- a/shopcart/cart.py
++++ b/shopcart/cart.py
+@@ -2,6 +2,8 @@
+ 
+ 
+-def build_order(items: list[str], extras: list = []) -> list[str]:
++def build_order(items: list[str], extras: list | None = None) -> list[str]:
+     """Return the order lines: the items followed by any extras (gift wrap, etc.)."""
++    if extras is None:
++        extras = []
+     for item in items:
+         extras.append(item)
+@@ -15,5 +17,5 @@
+     [3, 5]
+     """
+-    for q in quantities:
++    for q in list(quantities):
+         if q == 0:
+             quantities.remove(q)
+@@ -27,11 +29,15 @@
+     'book'
+     """
+-    return items[len(items)]
++    if not items:
++        return ''
++    return items[-1]
+ 
+ 
+ def cart_total(prices: list[float], quantities: list[int]) -> float:
+     """Sum of price * quantity for every line in the cart."""
++    if not quantities:
++        return 0.0
+     total = 0.0
+-    for i in range(len(prices) + 1):
++    for i in range(len(prices)):
+         total += prices[i] * quantities[i]
+     return round(total, 2)
+--- a/shopcart/inventory.py
++++ b/shopcart/inventory.py
+@@ -15,5 +15,5 @@
+ def find_product(conn: sqlite3.Connection, name: str):
+     """Return (name, qty) for a product or None."""
+-    cur = conn.execute(f"SELECT name, qty FROM products WHERE name = '{name}'")
++    cur = conn.execute('SELECT name, qty FROM products WHERE name = ?', (name,))
+     return cur.fetchone()
+ 
+@@ -27,5 +27,5 @@
+ def is_low_stock(qty: int, threshold: int = 5) -> bool:
+     """True when stock is at or below the reorder threshold."""
+-    if qty is 0:
++    if qty == 0:
+         return True
+     return qty <= threshold
+@@ -36,4 +36,4 @@
+         for name, qty in rows:
+             add_product(conn, name, qty)
+-    except:
++    except Exception:
+         pass
+--- a/shopcart/pricing.py
++++ b/shopcart/pricing.py
+@@ -12,5 +12,5 @@
+     if percent < 0 or percent > 100:
+         raise ValueError("percent must be between 0 and 100")
+-    return round(price * (1 + percent / 100), 2)
++    return round(price * (1 - percent / 100), 2)
+ 
+ 
+@@ -29,5 +29,5 @@
+     if quantity >= 100:
+         return 0.15
+-    if quantity > 50:
++    if quantity >= 50:
+         return 0.10
+     if quantity >= 10:
+@@ -44,4 +44,6 @@
+     0.0
+     """
++    if not totals:
++        return 0.0
+     return round(sum(totals) / len(totals), 2)
+ 

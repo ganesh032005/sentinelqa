@@ -1,0 +1,16 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[dev]"
+      - run: ruff check sentinelqa tests
+      - run: pytest -q
+      - name: Demo - analyse the defective project
+        run: sentinelqa analyze demo_project --allow-exec --sandbox local --llm offline --out demo_report
+      - uses: actions/upload-artifact@v4
+        with: { name: demo-report, path: demo_report/report.* }

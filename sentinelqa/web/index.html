@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SentinelQA · Developer Dashboard</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">◆</span> SentinelQA <span class="muted small">AI testing &amp; bug detection</span></div>
+  <div id="health" class="health"></div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <section class="card">
+      <h3>New project</h3>
+      <form id="uploadForm">
+        <label class="small muted">Upload a .zip of the source</label>
+        <input type="file" id="zipFile" accept=".zip" required>
+        <button type="submit">Upload</button>
+      </form>
+      <div class="or">or</div>
+      <form id="gitForm">
+        <input type="url" id="gitUrl" placeholder="https://github.com/owner/repo" required>
+        <input type="text" id="gitRef" placeholder="branch / tag (optional)">
+        <button type="submit">Clone</button>
+      </form>
+      <div id="formMsg" class="small"></div>
+    </section>
+    <section class="card">
+      <h3>Projects</h3>
+      <ul id="projects" class="list"></ul>
+    </section>
+    <section class="card small muted">
+      <label>API token (if required)<input type="password" id="token" placeholder="SENTINEL_API_TOKEN"></label>
+      <label>Execution token (demo servers)<input type="password" id="execToken" placeholder="SENTINEL_EXEC_TOKEN"></label>
+    </section>
+  </aside>
+
+  <main id="main">
+    <div class="empty">
+      <h2>Select or add a project</h2>
+      <p class="muted">SentinelQA parses the code, runs static and LLM analysis, generates unit tests, runs them in an
+        isolated sandbox <b>only after you approve</b>, explains failures and proposes fixes that are verified
+        by re-running the tests. Your original code is never modified.</p>
+    </div>
+  </main>
+</div>
+
+<template id="projectView">
+  <div class="projhead">
+    <div><h2 class="pname"></h2><div class="small muted psrc"></div></div>
+    <form class="runForm">
+      <select name="llm" title="LLM provider">
+        <option value="auto">LLM: auto</option><option value="anthropic">Anthropic</option>
+        <option value="openai">OpenAI</option><option value="ollama">Ollama (local)</option>
+        <option value="offline">Offline engines only</option>
+      </select>
+      <label class="check"><input type="checkbox" name="exec"> Allow sandboxed test execution</label>
+      <label class="check"><input type="checkbox" name="repair" checked> Search for fixes</label>
+      <button type="submit">Run analysis</button>
+    </form>
+  </div>
+  <div class="small muted runs"></div>
+  <div class="analysis"></div>
+</template>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
