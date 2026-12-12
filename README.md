@@ -9,6 +9,8 @@ fixes. A fix is reported as working only after the tests are run again and pass.
 > The platform never modifies your code. Tests run only after you give explicit permission, and only
 > inside a sandbox. Fixes are applied to throw-away copies. You download a patch and apply it yourself.
 
+**Live demo:** https://sentinelqa-kegz.onrender.com (free instance, so the first load after it has been idle takes about a minute)
+
 ![Dashboard](docs/screenshots/dashboard.png)
 
 ## Demo results (deliberately defective codebase, offline mode, no LLM)
