@@ -6,6 +6,7 @@ Phase 2 (requires ExecutionPermit): baseline test run -> failure analysis -> rep
 """
 from __future__ import annotations
 
+import json
 import logging
 import shutil
 import time
@@ -30,6 +31,9 @@ from .testgen import GEN_DIR, generate_tests, write_suite
 
 log = logging.getLogger("sentinelqa.pipeline")
 Progress = Callable[[str, float], None]
+
+# Benchmark answer keys. Left out of the working copy so that neither the LLM nor the tests it writes can read them.
+ANSWER_KEYS = ("KNOWN_DEFECTS.md",)
 
 
 def _noop(stage: str, pct: float) -> None:
@@ -63,11 +67,12 @@ def run_pipeline(source_root: Path, out_dir: Path, *, provider: LLMProvider | No
     t0 = time.time()
     kb = kb or KnowledgeBase()
     provider = provider or OfflineProvider()
+    provider.reset_stats()
     out_dir.mkdir(parents=True, exist_ok=True)
     shadow = out_dir / "shadow"
     if shadow.exists():
         shutil.rmtree(shadow)
-    shutil.copytree(source_root, shadow, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+    shutil.copytree(source_root, shadow, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", *ANSWER_KEYS))
 
     progress("Parsing source & building dependency graph", 0.05)
     st = static_phase(shadow, provider)
@@ -114,6 +119,7 @@ def run_pipeline(source_root: Path, out_dir: Path, *, provider: LLMProvider | No
     if permit is None:
         result["execution"] = {"status": "awaiting_permission",
                                "note": "Tests were generated but not executed. Approve execution to run them in the sandbox."}
+        result["llm"] = _finish_llm(provider, out_dir)
         progress("Static analysis complete (execution not approved)", 1.0)
         result["meta"]["duration_s"] = round(time.time() - t0, 2)
         return result
@@ -173,6 +179,7 @@ def run_pipeline(source_root: Path, out_dir: Path, *, provider: LLMProvider | No
     patch = "".join(_combined_patch(shadow, verified_dir, [s.file for s in suggestions if s.verified]))
     (out_dir / "verified_fixes.patch").write_text(patch)
     result["execution"]["patch_file"] = "verified_fixes.patch"
+    result["llm"] = _finish_llm(provider, out_dir)
     result["meta"]["duration_s"] = round(time.time() - t0, 2)
     kb.log_run({"at": t0, "failing_before": len(failures), "fixes_verified": len(applied),
                 "remaining": len(result["execution"]["remaining_failures"]), "sandbox_runs": sandbox_runs})
@@ -180,6 +187,15 @@ def run_pipeline(source_root: Path, out_dir: Path, *, provider: LLMProvider | No
     result["learning"] = kb.stats()
     progress("Done", 1.0)
     return result
+
+
+def _finish_llm(provider: LLMProvider, out_dir: Path) -> dict[str, Any]:
+    """Write every prompt and reply to llm_trace.jsonl and return the call counts for the report."""
+    trace = out_dir / "llm_trace.jsonl"
+    trace.unlink(missing_ok=True)
+    if provider.stats.calls:
+        trace.write_text("".join(json.dumps(c) + "\n" for c in provider.stats.calls))
+    return provider.stats.summary()
 
 
 def _test_failure_findings(failures) -> list[Finding]:

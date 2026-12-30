@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 from .llm import LLMProvider
 from .llm.prompts import FAILURE_SYSTEM, FAILURE_USER
@@ -83,6 +84,7 @@ def analyze_failures(cases: list[TestCaseResult], modules: list[ModuleInfo], fin
     test_to_symbol = {t: s for s, ts in tests_by_symbol.items() for t in ts}
 
     out: list[FailureAnalysis] = []
+    llm_answers: dict[tuple, Any] = {}  # tests failing the same way in the same function share one LLM call
     for c in cases:
         if c.outcome not in ("failed", "error"):
             continue
@@ -146,9 +148,13 @@ def analyze_failures(cases: list[TestCaseResult], modules: list[ModuleInfo], fin
             confidence=0.85 if line and target else (0.65 if target else 0.3),
         )
         if provider and provider.available and target:
-            data = provider.complete_json(FAILURE_SYSTEM, FAILURE_USER.format(
-                nodeid=c.nodeid, message=msg[:800], traceback=tb[-2500:], file=target.file,
-                symbol=target.qualname, source=target.source[:6000]), max_tokens=1800)
+            key = (target.file, target.qualname, exception)
+            if key not in llm_answers:
+                llm_answers[key] = provider.complete_json(FAILURE_SYSTEM, FAILURE_USER.format(
+                    nodeid=c.nodeid, message=msg[:800], traceback=tb[-2500:], file=target.file,
+                    symbol=target.qualname, source=target.source[:6000]), max_tokens=1800, purpose="failure analysis",
+                    target=f"{target.file}::{target.qualname}")
+            data = llm_answers[key]
             if isinstance(data, dict) and data.get("root_cause"):
                 fa.root_cause = str(data["root_cause"])[:600]
                 fa.explanation = str(data.get("explanation", fa.explanation))[:2000]

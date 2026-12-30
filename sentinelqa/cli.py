@@ -33,6 +33,8 @@ def cmd_analyze(a: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory(prefix="sentinel_cli_") as tmp:
         src = _load_source(a.target, Path(tmp))
         provider = get_provider(a.llm)
+        if provider.name == "offline" and a.llm not in ("auto", "offline"):
+            raise SystemExit(f"--llm {a.llm} was requested but it is not configured (missing key or unreachable host).")
         permit = ExecutionPermit(project_id=str(a.target), approved_by=f"cli:{getpass.getuser()}",
                                  reason="--allow-exec flag") if a.allow_exec else None
         sandbox = get_sandbox(a.sandbox) if permit else None
@@ -40,7 +42,10 @@ def cmd_analyze(a: argparse.Namespace) -> int:
                               progress=lambda s, p: print(f"[{p*100:5.1f}%] {s}", file=sys.stderr))
     paths = write_reports(result, out, Path(a.target).name or a.target)
     q0, q1 = result["quality_before"], result.get("quality_after")
-    print(json.dumps({"reports": paths, "quality_before": q0["overall"], "grade_before": q0["grade"],
+    llm = result["llm"]
+    if llm["failed"]:
+        print(f"WARNING: {llm['failed']} of {llm['calls']} LLM calls failed: {next(iter(llm['errors']))}", file=sys.stderr)
+    print(json.dumps({"reports": paths, "llm_calls": {k: llm[k] for k in ("calls", "successful", "failed")}, "quality_before": q0["overall"], "grade_before": q0["grade"],
                       "quality_after": q1["overall"] if q1 else None, "grade_after": q1["grade"] if q1 else None,
                       "findings": len(result["findings"])}, indent=2))
     if a.fail_under is not None:

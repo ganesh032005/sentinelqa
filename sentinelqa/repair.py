@@ -437,6 +437,19 @@ class _Verification:
     run: TestRunResult | None
 
 
+def _explain(v: _Verification, targets: list[str]) -> str:
+    """Say in one line why the sandbox accepted or rejected a candidate."""
+    if v.ok:
+        return f"passes {v.target_passed}/{v.target_total} target tests, no regressions"
+    if v.regressions:
+        return f"broke {len(v.regressions)} test(s) that passed before: {', '.join(v.regressions[:5])}"
+    failing = [c for c in (v.run.cases if v.run else []) if c.outcome in ("failed", "error")
+               and (c.nodeid in targets or c.nodeid == "<collection>")]
+    detail = "; ".join(f"{c.nodeid.split('::')[-1]}: {(c.message or '').splitlines()[0][:160] if c.message else c.outcome}"
+                       for c in failing[:5])
+    return f"no improvement, {v.target_passed}/{v.target_total} target tests pass. {detail}".strip()
+
+
 class RepairEngine:
     def __init__(self, workspace: Path, sandbox: BaseSandbox, permit: ExecutionPermit,
                  provider: LLMProvider | None, baseline: TestRunResult, modules: list[ModuleInfo],
@@ -595,14 +608,24 @@ class RepairEngine:
             issues = "\n".join([f"- {fa.exception}: {fa.explanation}" for fa in failures[:5]] +
                                [f"- {f.title}: {f.message}" for f in findings[:5]])
             data = self.provider.complete_json(FIX_SYSTEM, FIX_USER.format(
-                symbol=symbol, file=rel, issues=issues, source=current), max_tokens=2500)
+                symbol=symbol, file=rel, issues=issues, source=current), max_tokens=2500,
+                purpose="fix", target=f"{rel}::{symbol}")
             cand = data.get("fixed_function") if isinstance(data, dict) else None
-            if cand and _parses(textwrap.dedent(cand)):
+
+            def note(accepted: bool, reason: str) -> None:
+                self.provider.stats.add_suggestion("fix", f"{rel}::{symbol}", accepted, reason, str(cand or data))
+
+            if data is not None and not (isinstance(cand, str) and cand):
+                note(False, "reply had no `fixed_function` field")
+            elif cand and not _parses(textwrap.dedent(cand)):
+                note(False, "proposed function is not valid Python")
+            elif cand:
                 vv = self._verify(rel, build(textwrap.dedent(cand)), targets,
                                   min_passed=best.target_passed if best else 0)
                 if vv.ok:
                     current, best, strategy = textwrap.dedent(cand), vv, "llm"
                     steps.append(str(data.get("summary") or "LLM-generated correction"))
+                note(vv.ok, _explain(vv, targets))
 
         # 3) generate-and-validate mutation search (hill climbing, max 3 accepted edits)
         if targets and not done():

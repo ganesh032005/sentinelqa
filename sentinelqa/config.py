@@ -44,6 +44,9 @@ class Settings:
     llm_model: str | None = field(default_factory=lambda: os.getenv("SENTINEL_LLM_MODEL") or None)
     llm_max_functions: int = field(default_factory=lambda: int(os.getenv("SENTINEL_LLM_MAX_FUNCTIONS", "60")))
     llm_timeout_s: int = field(default_factory=lambda: int(os.getenv("SENTINEL_LLM_TIMEOUT", "60")))
+    llm_max_retries: int = field(default_factory=lambda: int(os.getenv("SENTINEL_LLM_MAX_RETRIES", "4")))
+    llm_rpm: float = field(default_factory=lambda: float(os.getenv("SENTINEL_LLM_RPM", "0")))  # 0 = no pacing
+    llm_reasoning_effort: str | None = field(default_factory=lambda: os.getenv("SENTINEL_LLM_REASONING_EFFORT") or None)
 
     # Repair search
     repair_max_candidates: int = field(default_factory=lambda: int(os.getenv("SENTINEL_REPAIR_MAX_CANDIDATES", "60")))

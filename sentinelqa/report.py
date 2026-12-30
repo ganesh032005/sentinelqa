@@ -44,6 +44,13 @@ def to_markdown(r: dict[str, Any], title: str = "Project") -> str:
     else:
         L.append("- **Execution:** not approved - tests generated but not run.")
 
+    llm = r.get("llm") or {}
+    if llm.get("calls"):
+        L.append(f"- **LLM calls:** {llm['calls']} ({llm['successful']} successful, {llm['failed']} failed"
+                 f"{', ' + str(llm['unusable_replies']) + ' replies unusable' if llm['unusable_replies'] else ''})")
+    else:
+        L.append("- **LLM calls:** 0 - every result below comes from the offline engines")
+
     L.append("\n## Score breakdown\n")
     L.append("| Component | Before | After |\n|---|---|---|")
     for k, v in q0.get("components", {}).items():
@@ -85,6 +92,17 @@ def to_markdown(r: dict[str, Any], title: str = "Project") -> str:
         if rem:
             L.append("\nThese need a human or an LLM-backed run (e.g. unimplemented functions, "
                      "fixes needing new logic).")
+
+    if llm.get("calls"):
+        L.append("\n## LLM usage\n")
+        L.append("| Purpose | Calls | Usable | Unusable reply | Failed |\n|---|---|---|---|---|")
+        L.extend(f"| {p} | {c['calls']} | {c['ok']} | {c['unusable']} | {c['failed']} |"
+                 for p, c in llm["by_purpose"].items())
+        L.append(f"\nTokens: {llm['input_tokens']} in, {llm['output_tokens']} out · retries: {llm['retries']}\n")
+        L.extend(f"- Error ({n}x): `{e.replace('`', '').replace(chr(10), ' ')}`" for e, n in llm["errors"].items())
+        rejected = [s for s in llm["suggestions"] if not s["accepted"]]
+        L.append(f"\n### Rejected LLM suggestions ({len(rejected)})\n")
+        L.extend(f"- **{s['kind']}** for `{s['symbol']}`: {s['reason']}" for s in rejected)
 
     d = r["dependencies"]
     L.append("\n## Dependencies\n")

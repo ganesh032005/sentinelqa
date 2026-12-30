@@ -1,0 +1,26 @@
+{
+  "about": "Machine-readable copy of demo_project/KNOWN_DEFECTS.md, used only for scoring. It is never copied into an analysis and never sent to an LLM. 'rules' are the static rules that describe the defect. 'test_failure' means a failing test in that function also reveals it. 'words' must match an LLM finding on the same function for the LLM to get credit.",
+  "defects": [
+    {"id": 1,  "symbols": ["apply_discount"], "rules": [], "test_failure": true, "words": "percent|sign|add|increas|subtract|discount"},
+    {"id": 2,  "symbols": ["bulk_discount_rate"], "rules": [], "test_failure": true, "words": "50|boundary|off.by.one|threshold|>="},
+    {"id": 3,  "symbols": ["average_order_value"], "rules": [], "test_failure": true, "words": "empty|zero|division"},
+    {"id": 4,  "symbols": ["format_price", "format_amount"], "rules": ["SQD001"], "test_failure": false, "words": "duplicat|copy|identical"},
+    {"id": 5,  "symbols": ["build_order"], "rules": ["SQA003"], "test_failure": true, "words": "mutable|default|shared|persist"},
+    {"id": 6,  "symbols": ["remove_zero_quantities"], "rules": ["SQA024"], "test_failure": true, "words": "iterat|modif|mutat|skip"},
+    {"id": 7,  "symbols": ["last_item"], "rules": ["SQA013"], "test_failure": true, "words": "off.by.one|index|out of (range|bounds)|empty"},
+    {"id": 8,  "symbols": ["cart_total"], "rules": ["SQA013"], "test_failure": true, "words": "off.by.one|index|range"},
+    {"id": 9,  "symbols": ["Cart.find"], "rules": ["SQA015"], "test_failure": false, "words": "none|return|missing"},
+    {"id": 10, "symbols": ["find_product"], "rules": ["SQA006"], "test_failure": true, "words": "inject|sql"},
+    {"id": 11, "symbols": ["restock"], "rules": [], "test_failure": true, "words": "keyerror|unknown|missing|new sku|not (exist|present|in)"},
+    {"id": 12, "symbols": ["is_low_stock"], "rules": ["SQA014"], "test_failure": false, "words": "identity|`?is`?\\b.*(0|literal|==)|=="},
+    {"id": 13, "symbols": ["sync_inventory"], "rules": ["SQA001", "SQA002"], "test_failure": false, "words": "except|swallow|silent|suppress|error"},
+    {"id": 14, "symbols": [null, "check_admin"], "file": "shopcart/auth.py", "rules": ["SQA007"], "test_failure": false, "words": "hard.?coded|credential|secret"},
+    {"id": 15, "symbols": ["hash_password"], "rules": ["SQA017"], "test_failure": false, "words": "md5|weak|hash"},
+    {"id": 16, "symbols": ["generate_reset_token"], "rules": ["SQA018"], "test_failure": false, "words": "random|crypto|predictab"},
+    {"id": 17, "symbols": ["load_settings"], "rules": ["SQA004"], "test_failure": true, "words": "eval|inject|arbitrary|code execution"},
+    {"id": 18, "symbols": ["export_report"], "rules": ["SQA005"], "test_failure": false, "words": "inject|shell|command"},
+    {"id": 19, "symbols": ["shipping_cost"], "rules": ["SQA010"], "test_failure": true, "words": "implement|notimplemented"},
+    {"id": 20, "symbols": ["estimate_delivery_days"], "rules": ["SQA010"], "test_failure": true, "words": "implement|pass|none|stub|empty body"},
+    {"id": 21, "symbols": ["classify_customer"], "rules": ["SQM001", "SQM002", "SQM003", "SQM004"], "test_failure": false, "words": "complex|nest|parameter|maintain"}
+  ]
+}

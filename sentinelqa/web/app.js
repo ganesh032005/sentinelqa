@@ -153,6 +153,7 @@ function renderAnalysis() {
     ${done ? kpi("Tests passing", `${af.passed}/${af.total}`, `was ${b.passed}/${b.total} at baseline`, af.passed > b.passed) : kpi("Generated tests", r.generated_tests.count, Object.entries(r.generated_tests.engines).map(([k, v]) => `${k} ${v}`).join(" · "))}
     ${done ? kpi("Coverage", `${af.coverage.percent ?? "-"}%`, `was ${b.coverage.percent ?? "-"}%`, (af.coverage.percent || 0) > (b.coverage.percent || 0)) : ""}
     ${done ? kpi("Verified fixes", ex.fixes.filter((f) => f.verified).length, `${ex.sandbox_runs} isolated sandbox runs`) : ""}
+    ${r.llm ? kpi("LLM calls", r.llm.calls, r.llm.calls ? `${r.llm.successful} successful, ${r.llm.failed} failed` : "offline engines only") : ""}
     ${kpi("Duplication", `${r.duplication.duplication_pct}%`, `MI ${r.metrics.avg_maintainability_index}`)}
   </div>`;
   html += `<div class="grid2"><div class="card"><h3>Findings by severity</h3>${sevChart(visible)}</div>

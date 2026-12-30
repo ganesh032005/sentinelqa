@@ -181,19 +181,28 @@ def _property_tests(fn: FunctionInfo) -> list[tuple[str, str]]:
 def _llm_tests(provider: LLMProvider, fn: FunctionInfo, mod_import: str) -> str | None:
     import_name = fn.class_name or fn.name
     data = provider.complete_json(TESTGEN_SYSTEM, TESTGEN_USER.format(
-        module=mod_import, symbol=fn.qualname, import_name=import_name, source=fn.source[:6000]), max_tokens=2500)
+        module=mod_import, symbol=fn.qualname, import_name=import_name, source=fn.source[:6000]), max_tokens=2500,
+        purpose="tests", target=f"{fn.file}::{fn.qualname}")
+    if data is None:
+        return None  # no usable reply; already counted in provider.stats
+
     code = data.get("code") if isinstance(data, dict) else None
-    if not code:
-        return None
+
+    def reject(reason: str) -> None:
+        provider.stats.add_suggestion("tests", f"{fn.file}::{fn.qualname}", False, reason, str(code or data))
+
+    if not isinstance(code, str) or not code:
+        return reject("reply had no `code` field")
     try:
         tree = ast.parse(code)
-    except SyntaxError:
-        return None
+    except SyntaxError as e:
+        return reject(f"not valid Python: {e}")
     forbidden = re.compile(r"\b(subprocess|socket|requests|urllib|os\.system|shutil\.rmtree|eval\(|exec\()")
-    if forbidden.search(code):
-        return None
+    if bad := forbidden.search(code):
+        return reject(f"uses a forbidden API: {bad.group(1)}")
     if not any(isinstance(n, ast.FunctionDef) and n.name.startswith("test") for n in tree.body):
-        return None
+        return reject("contains no test function")
+    provider.stats.add_suggestion("tests", f"{fn.file}::{fn.qualname}", True, "added to the test suite", code)
     return code
 
 

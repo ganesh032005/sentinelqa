@@ -45,7 +45,8 @@ def review_functions(provider: LLMProvider, functions: list[FunctionInfo],
         user = REVIEW_USER.format(file=fn.file, symbol=fn.qualname, line=fn.lineno,
                                   hints=", ".join(hints_by_fn.get((fn.file, fn.qualname), [])) or "none",
                                   source=fn.source[:8000])
-        data = provider.complete_json(REVIEW_SYSTEM, user, max_tokens=1500)
+        data = provider.complete_json(REVIEW_SYSTEM, user, max_tokens=1500, purpose="review",
+                                      target=f"{fn.file}::{fn.qualname}")
         out: list[Finding] = []
         if not isinstance(data, list):
             return out
@@ -59,6 +60,8 @@ def review_functions(provider: LLMProvider, functions: list[FunctionInfo],
             line = min(max(line, fn.lineno), fn.end_lineno)
             conf = float(item.get("confidence", 0.6) or 0.6)
             if conf < 0.4:
+                provider.stats.add_suggestion("finding", f"{fn.file}::{fn.qualname}", False,
+                                              f"model confidence {conf} is below 0.4", str(item.get("title", "")))
                 continue
             out.append(Finding(
                 rule_id="LLM001" if item.get("category") != "security" else "LLM002",

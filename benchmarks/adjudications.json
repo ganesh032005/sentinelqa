@@ -1,0 +1,7 @@
+{
+  "about": "Findings that match no answer-key defect, judged by hand. verdict: real (a true defect missing from the key), duplicate (restates a listed defect), info (true, but not a defect), false_positive (wrong). The first entry whose file, symbol and title regex match is used.",
+  "findings": [
+    {"file": "shopcart/shipping.py", "symbol": null, "title": "TODO marker", "verdict": "duplicate", "why": "Marks the unimplemented shipping_cost, defect 19."},
+    {"file": "shopcart/shipping.py", "symbol": "classify_customer", "title": "Missing docstring", "verdict": "info", "why": "True, but a style note."}
+  ]
+}
