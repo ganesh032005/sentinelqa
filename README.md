@@ -34,7 +34,26 @@ report (HTML, Markdown and JSON) and `verified_fixes.patch`. The patch applies c
 
 The two failures that remain are `restock` (KeyError for new SKUs) and `shipping_cost` (not
 implemented). Both need new logic, which is the LLM's job. `tests/test_llm_integration.py` shows the
-LLM path producing those fixes and getting them verified.
+LLM path producing those fixes and getting them verified, but with a **fake** provider that returns
+prepared answers. Results with a real LLM have not been measured yet.
+
+### Are the verified fixes really correct?
+
+"Verified" means the visible tests pass. To check more than that, `benchmarks/` has 30 held-out tests
+that SentinelQA never sees. They run on the repaired code afterwards.
+
+| Held-out check (offline mode) | Result |
+|---|---|
+| Held-out tests passing | 13 / 30 before, **22 / 30** after |
+| Verified fixes that fail a held-out test | **3 of 12** |
+
+The three incomplete fixes are:
+- `build_order`: the shared default is gone, but extras still come before items and the caller's list is still changed.
+- `remove_zero_quantities`: the result is right, but the caller's list is still changed.
+- `sync_inventory`: `except:` became `except Exception:`, which still hides every error.
+
+Run the benchmark with `benchmarks/run.sh 0` (offline only) or `benchmarks/run.sh 3` (offline plus three LLM
+runs). Every run starts with an empty knowledge base, so no run benefits from an earlier one.
 
 ## How the requirements map to modules
 
@@ -80,6 +99,11 @@ sentinelqa serve                       # http://127.0.0.1:8000  (OpenAPI docs at
 export ANTHROPIC_API_KEY=...           # or OPENAI_API_KEY=..., or OLLAMA_HOST=http://localhost:11434
 sentinelqa analyze https://github.com/owner/repo --allow-exec
 ```
+The command line reads environment variables, not `.env`. To use a `.env` file (ignored by git), load it first with
+`set -a; source .env; set +a`. `.env.example` shows the settings for Groq and other OpenAI-compatible services.
+
+The report shows how many LLM calls succeeded and failed, and why each rejected LLM suggestion was rejected.
+`llm_trace.jsonl`, next to the report, holds every prompt and reply. It contains your source code, so treat it as private.
 
 **Production setup (Docker sandbox):**
 ```bash
@@ -117,7 +141,8 @@ Set `SENTINEL_API_TOKEN` to require an `X-API-Key` or `Authorization: Bearer` he
 ```
 sentinelqa/         platform package (pipeline, engines, API, dashboard in web/)
 demo_project/       deliberately defective codebase + KNOWN_DEFECTS.md answer key
-tests/              36 platform tests (unit, end-to-end pipeline, API, LLM path with a fake provider)
+tests/              52 platform tests (unit, end-to-end pipeline, API, LLM path with a fake provider)
+benchmarks/         answer key, reference solution, held-out tests and scorer for demo_project
 docs/               ARCHITECTURE.md, SECURITY.md, TEST_RESULTS.md, demo_results/
 sandbox/Dockerfile  runner image for isolated execution
 ```
@@ -135,4 +160,4 @@ sandbox/Dockerfile  runner image for isolated execution
 - The **local** sandbox is for development. It isolates the network only where user namespaces are
   available. Use the Docker backend (`SENTINEL_ALLOW_LOCAL_SANDBOX=false`) for untrusted code.
 - The Docker backend is implemented but was not exercised in the environment where this release was
-  tested, because no Docker daemon was available. The local backend and all 36 platform tests pass.
+  tested, because no Docker daemon was available. The local backend and all 52 platform tests pass.
